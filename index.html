@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>餐厅中心点查找器</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a73e8, #0d47a1);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      z-index: 10;
+    }
+    header h1 { font-size: 18px; font-weight: 600; }
+    header .subtitle { font-size: 12px; opacity: 0.8; margin-top: 2px; }
+
+    .main { display: flex; flex: 1; overflow: hidden; }
+
+    .panel {
+      width: 360px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 2px 0 8px rgba(0,0,0,0.08);
+      z-index: 5;
+      overflow-y: auto;
+    }
+
+    .section { padding: 16px; border-bottom: 1px solid #eee; }
+
+    .section-title {
+      font-size: 13px; font-weight: 600; color: #333;
+      margin-bottom: 12px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .section-title .badge {
+      background: #1a73e8; color: #fff;
+      border-radius: 10px; padding: 1px 7px; font-size: 11px;
+    }
+
+    .location-list { display: flex; flex-direction: column; gap: 8px; }
+    .location-item { display: flex; align-items: center; gap: 6px; position: relative; }
+    .loc-index {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: #1a73e8; color: #fff;
+      font-size: 11px; font-weight: 600;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .loc-input-wrap { flex: 1; position: relative; }
+    .location-input {
+      width: 100%; border: 1px solid #ddd; border-radius: 8px;
+      padding: 8px 10px; font-size: 13px; outline: none;
+      transition: border-color 0.2s;
+    }
+    .location-input:focus { border-color: #1a73e8; }
+
+    .autocomplete-dropdown {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+      background: #fff; border: 1px solid #ddd; border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+      z-index: 9999; max-height: 200px; overflow-y: auto;
+    }
+    .ac-item {
+      padding: 9px 12px; font-size: 13px; cursor: pointer;
+      border-bottom: 1px solid #f5f5f5; line-height: 1.4;
+    }
+    .ac-item:last-child { border-bottom: none; }
+    .ac-item:hover { background: #f0f6ff; }
+    .ac-item .ac-name { color: #222; }
+    .ac-item .ac-addr { font-size: 11px; color: #999; margin-top: 1px; }
+
+    .icon-btn {
+      width: 28px; height: 28px; border: none; border-radius: 6px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      font-size: 13px; transition: background 0.2s; flex-shrink: 0;
+    }
+    .btn-remove { background: #fee; color: #e53935; }
+    .btn-remove:hover { background: #ffcdd2; }
+    .btn-locate { background: #e8f5e9; color: #2e7d32; font-size: 14px; }
+    .btn-locate:hover { background: #c8e6c9; }
+
+    .btn-add {
+      width: 100%; padding: 8px;
+      border: 1.5px dashed #1a73e8; border-radius: 8px;
+      background: #f0f6ff; color: #1a73e8;
+      font-size: 13px; cursor: pointer; margin-top: 8px;
+      transition: background 0.2s;
+    }
+    .btn-add:hover { background: #dbeafe; }
+
+    .param-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .param-row label { font-size: 13px; color: #555; width: 80px; flex-shrink: 0; }
+    .param-row input[type="range"] { flex: 1; accent-color: #1a73e8; }
+    .param-row .val { font-size: 13px; font-weight: 600; color: #1a73e8; min-width: 52px; text-align: right; }
+    .param-row input[type="text"] {
+      flex: 1; border: 1px solid #ddd; border-radius: 8px;
+      padding: 7px 10px; font-size: 13px; outline: none;
+    }
+    .param-row input[type="text"]:focus { border-color: #1a73e8; }
+
+    .travel-modes {
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .travel-mode-btn {
+      flex: 1; min-width: 56px;
+      padding: 6px 4px;
+      border: 1.5px solid #ddd; border-radius: 8px;
+      background: #fff; color: #555;
+      font-size: 12px; cursor: pointer; text-align: center;
+      transition: all 0.15s;
+    }
+    .travel-mode-btn:hover { border-color: #1a73e8; color: #1a73e8; }
+    .travel-mode-btn.active { border-color: #1a73e8; background: #1a73e8; color: #fff; }
+    .travel-mode-btn .mode-icon { display: block; font-size: 16px; margin-bottom: 2px; }
+
+    .btn-search {
+      width: 100%; padding: 12px;
+      background: linear-gradient(135deg, #1a73e8, #0d47a1);
+      color: #fff; border: none; border-radius: 10px;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s; margin-top: 4px;
+    }
+    .btn-search:hover { opacity: 0.92; }
+    .btn-search:active { transform: scale(0.98); }
+    .btn-search:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .results-count { font-size: 12px; color: #888; }
+    .btn-clear { font-size: 12px; color: #e53935; background: none; border: none; cursor: pointer; padding: 2px 6px; }
+    .result-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .result-item {
+      border: 1px solid #eee; border-radius: 10px;
+      padding: 10px 12px; cursor: pointer;
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+    .result-item:hover { box-shadow: 0 2px 8px rgba(26,115,232,0.12); border-color: #90caf9; }
+    .result-item.active { border-color: #1a73e8; background: #f0f6ff; }
+
+    .res-name { font-size: 13px; font-weight: 600; color: #222; margin-bottom: 3px; }
+    .res-addr { font-size: 11px; color: #888; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .res-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
+    .res-tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #e3f2fd; color: #1565c0; }
+    .res-tag.rating { background: #fff8e1; color: #f57f17; }
+    .res-tag.dist { background: #e8f5e9; color: #2e7d32; }
+
+    .btn-commute {
+      width: 100%; padding: 5px 8px;
+      background: #f0f6ff; color: #1a73e8;
+      border: 1px solid #90caf9; border-radius: 6px;
+      font-size: 11px; cursor: pointer;
+      transition: background 0.15s;
+      text-align: center;
+    }
+    .btn-commute:hover { background: #dbeafe; }
+    .btn-commute.loading { color: #888; border-color: #ddd; cursor: not-allowed; }
+
+    .commute-panel {
+      margin-top: 6px; padding: 8px;
+      background: #f8f9fa; border-radius: 8px;
+      display: none;
+    }
+    .commute-panel.show { display: block; }
+    .commute-row {
+      padding: 7px 0;
+      border-bottom: 1px solid #eee;
+      font-size: 12px;
+    }
+    .commute-row:last-child { border-bottom: none; }
+    .commute-row-top {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;
+    }
+    .commute-from { color: #555; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 8px; }
+    .commute-time { font-weight: 600; color: #1a73e8; white-space: nowrap; }
+    .commute-time.slow { color: #e53935; }
+    .commute-time.medium { color: #f57f17; }
+    .commute-dist { font-size: 11px; color: #aaa; margin-left: 4px; }
+    .commute-modes {
+      display: flex; gap: 4px;
+    }
+    .commute-mode-btn {
+      padding: 2px 7px; border: 1px solid #ddd; border-radius: 4px;
+      background: #fff; color: #666; font-size: 10px; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .commute-mode-btn:hover { border-color: #1a73e8; color: #1a73e8; }
+    .commute-mode-btn.active { border-color: #1a73e8; background: #1a73e8; color: #fff; }
+    .commute-mode-btn.loading { opacity: 0.5; cursor: not-allowed; }
+
+    .empty { text-align: center; padding: 20px; color: #bbb; font-size: 13px; }
+
+    #map-container { flex: 1; position: relative; }
+    #map { width: 100%; height: 100%; }
+
+    .map-tip {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.65); color: #fff; font-size: 12px;
+      padding: 6px 14px; border-radius: 20px;
+      pointer-events: none; opacity: 0; transition: opacity 0.3s; white-space: nowrap;
+    }
+    .map-tip.show { opacity: 1; }
+
+    .info-window { min-width: 200px; max-width: 260px; }
+    .iw-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; color: #222; }
+    .iw-addr { font-size: 12px; color: #666; margin-bottom: 6px; }
+    .iw-meta { display: flex; gap: 8px; margin-top: 6px; }
+    .iw-tag { font-size: 11px; padding: 2px 7px; border-radius: 4px; background: #f0f6ff; color: #1a73e8; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🍜 餐厅中心点查找器</h1>
+    <div class="subtitle">输入多个位置，计算中心点并搜索附近餐厅，支持通勤时间查询</div>
+  </div>
+</header>
+
+<div class="main">
+  <div class="panel">
+
+    <div class="section">
+      <div class="section-title">📍 输入位置 <span class="badge" id="loc-count">2</span></div>
+      <div class="location-list" id="location-list"></div>
+      <button class="btn-add" onclick="addLocation()">＋ 添加位置</button>
+    </div>
+
+    <div class="section">
+      <div class="section-title">⚙️ 搜索参数</div>
+      <div class="param-row">
+        <label>搜索半径</label>
+        <input type="range" id="radius-slider" min="500" max="10000" step="500" value="2000" oninput="updateRadius(this.value)" />
+        <span class="val" id="radius-val">2000m</span>
+      </div>
+      <div class="param-row">
+        <label>餐厅关键词</label>
+        <input type="text" id="keyword-input" placeholder="留空则搜索热门餐厅" />
+      </div>
+      <div class="param-row" style="margin-bottom:0;align-items:flex-start;">
+        <label style="padding-top:4px;">出行方式</label>
+        <div class="travel-modes" id="travel-modes">
+          <button class="travel-mode-btn active" data-mode="driving" onclick="selectMode(this)">
+            <span class="mode-icon">🚗</span>驾车
+          </button>
+          <button class="travel-mode-btn" data-mode="transit" onclick="selectMode(this)">
+            <span class="mode-icon">🚇</span>公交
+          </button>
+          <button class="travel-mode-btn" data-mode="walking" onclick="selectMode(this)">
+            <span class="mode-icon">🚶</span>步行
+          </button>
+          <button class="travel-mode-btn" data-mode="riding" onclick="selectMode(this)">
+            <span class="mode-icon">🚲</span>骑行
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <button class="btn-search" id="search-btn" onclick="doSearch()">🔍 搜索餐厅</button>
+    </div>
+
+    <div class="section" id="results-section" style="display:none;">
+      <div class="results-header">
+        <div class="section-title" style="margin-bottom:0">🍽️ 搜索结果</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="results-count" id="results-count"></span>
+          <button class="btn-clear" onclick="clearResults()">清除</button>
+        </div>
+      </div>
+      <div id="result-list" class="result-list" style="margin-top:12px;"></div>
+    </div>
+
+  </div>
+
+  <div id="map-container">
+    <div id="map"></div>
+    <div class="map-tip" id="map-tip"></div>
+  </div>
+</div>
+
+<script>
+window._AMapSecurityConfig = {
+  securityJsCode: 'YOUR_SECURITY_CODE',
+};
+</script>
+<script src="https://webapi.amap.com/maps?v=2.0&key=YOUR_KEY_CODE&plugin=AMap.Geocoder,AMap.Circle,AMap.InfoWindow,AMap.AutoComplete,AMap.PlaceSearch,AMap.Geolocation,AMap.Driving,AMap.Transfer,AMap.Walking,AMap.Riding"></script>
+
+
+<script>
+let map, geocoder, infoWindow;
+let markers = [], circleOverlay = null, centerMarker = null, locationMarkers = [];
+let resultData = [], activeIndex = -1;
+let resolvedLnglats = [];
+let locationLabels = [];
+let travelMode = 'driving';
+const inputLnglatCache = {};
+
+window.onload = function () {
+  map = new AMap.Map('map', {
+    zoom: 12,
+    center: [116.397428, 39.90923],
+  });
+
+  AMap.plugin(['AMap.Geocoder', 'AMap.PlaceSearch'], function () {
+    geocoder = new AMap.Geocoder({ city: '全国' });
+  });
+
+  infoWindow = new AMap.InfoWindow({
+    offset: new AMap.Pixel(0, -36),
+    closeWhenClickMap: true,
+  });
+
+  addLocation('');
+  addLocation('');
+  map.on('click', closeAllDropdowns);
+};
+
+
+function selectMode(btn) {
+  document.querySelectorAll('.travel-mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  travelMode = btn.dataset.mode;
+}
+
+
+function addLocation(val = '') {
+  const list = document.getElementById('location-list');
+  const idx = list.children.length;
+  const itemId = 'loc-item-' + Date.now() + idx;
+  const inputId = 'loc-input-' + Date.now() + idx;
+  const dropId  = 'loc-drop-' + Date.now() + idx;
+
+  const item = document.createElement('div');
+  item.className = 'location-item';
+  item.id = itemId;
+  item.innerHTML = `
+    <div class="loc-index">${idx + 1}</div>
+    <div class="loc-input-wrap">
+      <input id="${inputId}" class="location-input" type="text" placeholder="输入地址或地点名称" autocomplete="off" value="${val}" />
+      <div id="${dropId}" class="autocomplete-dropdown" style="display:none;"></div>
+    </div>
+    <button class="icon-btn btn-locate" onclick="locateMe('${inputId}')" title="使用当前位置">📍</button>
+    <button class="icon-btn btn-remove" onclick="removeLocation('${itemId}')" title="删除">✕</button>
+  `;
+  list.appendChild(item);
+  refreshIndices();
+  bindAutoComplete(inputId, dropId);
+  if (!val) setTimeout(() => document.getElementById(inputId)?.focus(), 50);
+}
+
+function bindAutoComplete(inputId, dropId) {
+  const input = document.getElementById(inputId);
+  const drop  = document.getElementById(dropId);
+  if (!input || !drop) return;
+  let timer = null;
+
+  AMap.plugin('AMap.AutoComplete', function () {
+    const ac = new AMap.AutoComplete({ city: '全国', citylimit: false });
+    input.addEventListener('input', () => {
+      delete inputLnglatCache[input.id];
+      clearTimeout(timer);
+      const kw = input.value.trim();
+      if (!kw) { drop.style.display = 'none'; return; }
+      timer = setTimeout(() => {
+        ac.search(kw, (status, result) => {
+          if (status === 'complete' && result.tips?.length > 0) {
+            renderDropdown(drop, result.tips, input);
+          } else {
+            drop.style.display = 'none';
+          }
+        });
+      }, 300);
+    });
+    input.addEventListener('focus', () => {
+      if (input.value.trim()) input.dispatchEvent(new Event('input'));
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!input.contains(e.target) && !drop.contains(e.target)) drop.style.display = 'none';
+  });
+}
+
+function renderDropdown(drop, tips, input) {
+  const validTips = tips.slice(0, 8);
+  drop.innerHTML = validTips.map((tip, i) => {
+    const name = tip.name || '';
+    const addr = [tip.district, tip.address].filter(Boolean).join(' ');
+    return `<div class="ac-item" data-idx="${i}">
+      <div class="ac-name">${name}</div>
+      ${addr ? `<div class="ac-addr">${addr}</div>` : ''}
+    </div>`;
+  }).join('');
+  drop.querySelectorAll('.ac-item').forEach(el => {
+    const tip = validTips[+el.dataset.idx];
+    el.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      input.value = tip.name || '';
+      if (tip.location) {
+        inputLnglatCache[input.id] = [tip.location.lng, tip.location.lat];
+      } else {
+        delete inputLnglatCache[input.id];
+      }
+      drop.style.display = 'none';
+    });
+  });
+  drop.style.display = 'block';
+}
+
+function closeAllDropdowns() {
+  document.querySelectorAll('.autocomplete-dropdown').forEach(d => d.style.display = 'none');
+}
+
+function removeLocation(itemId) {
+  const list = document.getElementById('location-list');
+  if (list.children.length <= 2) { showTip('至少需要 2 个位置'); return; }
+  document.getElementById(itemId)?.remove();
+  refreshIndices();
+}
+
+function refreshIndices() {
+  const items = document.querySelectorAll('.location-item');
+  items.forEach((item, i) => item.querySelector('.loc-index').textContent = i + 1);
+  document.getElementById('loc-count').textContent = items.length;
+}
+
+function locateMe(inputId) {
+  const input = document.getElementById(inputId);
+  const btn = input?.closest('.location-item')?.querySelector('.btn-locate');
+  if (btn) btn.style.animation = 'spin 1s linear infinite';
+
+  AMap.plugin('AMap.Geolocation', function () {
+    const geo = new AMap.Geolocation({ enableHighAccuracy: true, timeout: 10000, needAddress: true, extensions: 'all' });
+    geo.getCurrentPosition(function (status, result) {
+      if (btn) btn.style.animation = '';
+      if (status === 'complete' && result.formattedAddress) {
+        if (input) {
+          input.value = result.formattedAddress;
+          input.closest('.loc-input-wrap')?.querySelector('.autocomplete-dropdown')?.style.setProperty('display', 'none');
+        }
+      } else {
+        showTip('精确定位失败，尝试 IP 定位...');
+        geo.getCityInfo(function (s, r) {
+          if (s === 'complete' && input) input.value = r.city || r.province || '定位失败';
+          else showTip('定位失败，请手动输入地址');
+          if (btn) btn.style.animation = '';
+        });
+      }
+    });
+  });
+}
+
+function updateRadius(v) {
+  document.getElementById('radius-val').textContent =
+    v >= 1000 ? (v / 1000).toFixed(1) + 'km' : v + 'm';
+}
+
+
+async function doSearch() {
+  closeAllDropdowns();
+  const inputEls = [...document.querySelectorAll('.location-input')].filter(el => el.value.trim());
+  if (inputEls.length < 2) { showTip('请至少输入 2 个位置'); return; }
+  const inputs = inputEls.map(el => ({ value: el.value.trim(), id: el.id }));
+
+  const btn = document.getElementById('search-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 地址解析中...';
+  clearMapOverlays();
+
+  try {
+    const lnglats = await geocodeAll(inputs);
+    if (!lnglats) { showTip('地址解析失败，请检查输入'); return; }
+
+    resolvedLnglats = lnglats;
+    locationLabels  = inputs.slice(0, lnglats.length).map(i => i.value);
+
+    markLocations(lnglats, inputs);
+    const center = calcCenter(lnglats);
+    const radius  = parseInt(document.getElementById('radius-slider').value);
+    drawCircle(center, radius);
+    markCenter(center);
+
+    btn.textContent = '⏳ 搜索餐厅中...';
+    const keyword = document.getElementById('keyword-input').value.trim() || '餐厅';
+    await searchPOI(center, radius, keyword);
+  } catch (e) {
+    showTip('发生错误: ' + e.message);
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔍 搜索餐厅';
+  }
+}
+
+function geocodeOne(address, inputId) {
+  if (inputId && inputLnglatCache[inputId]) {
+    return Promise.resolve(inputLnglatCache[inputId]);
+  }
+  return new Promise((resolve) => {
+    const doGeocode = () => {
+      geocoder.getLocation(address, (status, result) => {
+        if (status === 'complete' && result.geocodes?.length > 0) {
+          const loc = result.geocodes[0].location;
+          resolve([loc.lng, loc.lat]);
+        } else resolve(null);
+      });
+    };
+    if (!geocoder) {
+      AMap.plugin('AMap.Geocoder', function () {
+        if (!geocoder) geocoder = new AMap.Geocoder({ city: '全国' });
+        doGeocode();
+      });
+    } else doGeocode();
+  });
+}
+
+async function geocodeAll(inputs) {
+  const results = await Promise.all(inputs.map(({ value, id }) => geocodeOne(value, id)));
+  const valid = results.filter(Boolean);
+  if (valid.length < 2) { showTip(`解析成功 ${valid.length}/${inputs.length} 个地址`); return null; }
+  if (valid.length < inputs.length) showTip(`部分地址解析失败，使用 ${valid.length} 个继续`);
+  return valid;
+}
+
+function calcCenter(lnglats) {
+  const pts = [...lnglats].sort(() => Math.random() - 0.5); // 随机打乱
+  const c = welzl(pts, [], pts.length);
+  return [c.x, c.y];
+}
+
+function circleFrom(R) {
+  if (R.length === 0) return { x: 0, y: 0, r: 0 };
+  if (R.length === 1) return { x: R[0][0], y: R[0][1], r: 0 };
+  if (R.length === 2) {
+    const x = (R[0][0] + R[1][0]) / 2, y = (R[0][1] + R[1][1]) / 2;
+    return { x, y, r: dist(R[0], [x, y]) };
+  }
+  const [ax, ay] = R[0], [bx, by] = R[1], [cx, cy] = R[2];
+  const D = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  if (Math.abs(D) < 1e-10) {
+    const pairs = [[R[0],R[1]],[R[1],R[2]],[R[0],R[2]]];
+    let best = null;
+    for (const [p, q] of pairs) {
+      const x = (p[0]+q[0])/2, y = (p[1]+q[1])/2, r = dist(p, [x,y]);
+      if (!best || r > best.r) best = { x, y, r };
+    }
+    return best;
+  }
+  const ux = ((ax*ax+ay*ay)*(by-cy) + (bx*bx+by*by)*(cy-ay) + (cx*cx+cy*cy)*(ay-by)) / D;
+  const uy = ((ax*ax+ay*ay)*(cx-bx) + (bx*bx+by*by)*(ax-cx) + (cx*cx+cy*cy)*(bx-ax)) / D;
+  return { x: ux, y: uy, r: dist(R[0], [ux, uy]) };
+}
+
+function dist(a, b) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+}
+
+function inCircle(c, p) {
+  return dist([c.x, c.y], p) <= c.r + 1e-10;
+}
+
+function welzl(P, R, n) {
+  if (n === 0 || R.length === 3) return circleFrom(R);
+  const p = P[n - 1];
+  const d = welzl(P, R, n - 1);
+  if (inCircle(d, p)) return d;
+  return welzl(P, [...R, p], n - 1);
+}
+
+function markLocations(lnglats, labels) {
+  lnglats.forEach(([lng, lat], i) => {
+    const m = new AMap.Marker({
+      position: [lng, lat],
+      content: `<div style="background:#1a73e8;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,0.3);border:2px solid #fff">${i + 1}</div>`,
+      offset: new AMap.Pixel(-14, -14), title: labels[i],
+    });
+    m.setMap(map);
+    locationMarkers.push(m);
+  });
+}
+
+function markCenter(center) {
+  centerMarker = new AMap.Marker({
+    position: center,
+    content: `<div style="background:#ff6d00;color:#fff;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,0.35);border:3px solid #fff">⊕</div>`,
+    offset: new AMap.Pixel(-17, -17), zIndex: 150,
+  });
+  centerMarker.setMap(map);
+}
+
+function drawCircle(center, radius) {
+  circleOverlay = new AMap.Circle({
+    center: new AMap.LngLat(center[0], center[1]), radius,
+    strokeColor: '#1a73e8', strokeWeight: 2, strokeOpacity: 0.8,
+    fillColor: '#1a73e8', fillOpacity: 0.06,
+  });
+  circleOverlay.setMap(map);
+  map.setFitView([circleOverlay, ...locationMarkers], true, [40, 40, 40, 400]);
+}
+
+function searchPOI(center, radius, keyword) {
+  return new Promise((resolve) => {
+    AMap.plugin('AMap.PlaceSearch', function () {
+      const ps = new AMap.PlaceSearch({ type: '050000', pageSize: 25, pageIndex: 1, extensions: 'all' });
+      ps.searchNearBy(keyword, center, radius, (status, result) => {
+        if (status === 'complete' && result.poiList?.pois.length > 0) {
+          renderResults(result.poiList.pois);
+        } else {
+          showResultPanel([]);
+          showTip('该范围内未找到相关餐厅，可尝试扩大半径');
+        }
+        resolve();
+      });
+    });
+  });
+}
+
+function renderResults(pois) {
+  resultData = pois;
+  activeIndex = -1;
+
+  pois.forEach((poi, i) => {
+    const m = new AMap.Marker({
+      position: [poi.location.lng, poi.location.lat],
+      content: buildMarkerHTML(i, false),
+      offset: new AMap.Pixel(-14, -28), zIndex: 100,
+    });
+    m.on('click', () => focusResult(i));
+    m.setMap(map);
+    markers.push(m);
+  });
+
+  showResultPanel(pois);
+  showTip('点击「查通勤」可查看各出发地到该餐厅的时间', 4000);
+}
+
+function buildMarkerHTML(i, active) {
+  const bg   = active ? '#e53935' : '#ff6d00';
+  const size = active ? '32px' : '28px';
+  return `<div style="background:${bg};color:#fff;border-radius:50% 50% 50% 0;width:${size};height:${size};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,0.3);border:2px solid #fff;transform:rotate(-45deg)"><span style="transform:rotate(45deg)">${i + 1}</span></div>`;
+}
+
+function showResultPanel(pois) {
+  document.getElementById('results-section').style.display = 'block';
+  document.getElementById('results-count').textContent = `共 ${pois.length} 家`;
+
+  if (pois.length === 0) {
+    document.getElementById('result-list').innerHTML = '<div class="empty">暂无结果</div>';
+    return;
+  }
+
+  document.getElementById('result-list').innerHTML = pois.map((poi, i) => {
+    const rating = poi.rating ? `⭐ ${poi.rating}` : '';
+    const dist   = poi.distance != null ? `📍 ${poi.distance}m` : '';
+    const type   = poi.type ? poi.type.split(';').pop() : '';
+    return `
+      <div class="result-item" id="res-${i}" onclick="focusResult(${i})">
+        <div class="res-name">${i + 1}. ${poi.name}</div>
+        <div class="res-addr">${poi.address || '暂无地址'}</div>
+        <div class="res-tags">
+          ${rating ? `<span class="res-tag rating">${rating}</span>` : ''}
+          ${dist   ? `<span class="res-tag dist">${dist}</span>` : ''}
+          ${type   ? `<span class="res-tag">${type}</span>` : ''}
+        </div>
+        <button class="btn-commute" id="commute-btn-${i}" onclick="event.stopPropagation(); queryCommute(${i})">
+          🕐 查询通勤时间
+        </button>
+        <div class="commute-panel" id="commute-panel-${i}"></div>
+      </div>`;
+  }).join('');
+}
+
+function focusResult(i) {
+  if (activeIndex >= 0 && markers[activeIndex]) {
+    markers[activeIndex].setContent(buildMarkerHTML(activeIndex, false));
+    document.getElementById(`res-${activeIndex}`)?.classList.remove('active');
+  }
+  activeIndex = i;
+  const poi = resultData[i];
+
+  markers[i].setContent(buildMarkerHTML(i, true));
+  document.getElementById(`res-${i}`)?.classList.add('active');
+  document.getElementById(`res-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  map.setCenter([poi.location.lng, poi.location.lat]);
+
+  const tel    = poi.tel    ? `<div style="font-size:11px;color:#888;margin-top:4px;">📞 ${poi.tel}</div>` : '';
+  const rating = poi.rating ? `<span class="iw-tag">⭐ ${poi.rating}</span>` : '';
+  infoWindow.setContent(`
+    <div class="info-window">
+      <div class="iw-name">${poi.name}</div>
+      <div class="iw-addr">${poi.address || ''}</div>
+      ${tel}
+      <div class="iw-meta">${rating}</div>
+    </div>
+  `);
+  infoWindow.open(map, markers[i].getPosition());
+}
+
+let commuteRowModes = {};
+
+const MODE_LABEL = { driving: '🚗驾车', transit: '🚇公交', walking: '🚶步行', riding: '🚲骑行' };
+
+async function queryCommute(poiIdx) {
+  if (resolvedLnglats.length === 0) { showTip('请先搜索餐厅'); return; }
+
+  const poi   = resultData[poiIdx];
+  const dest  = [poi.location.lng, poi.location.lat];
+  const btn   = document.getElementById(`commute-btn-${poiIdx}`);
+  const panel = document.getElementById(`commute-panel-${poiIdx}`);
+
+  if (!commuteRowModes[poiIdx]) {
+    commuteRowModes[poiIdx] = resolvedLnglats.map(() => travelMode);
+  }
+
+  btn.classList.add('loading');
+  btn.textContent = '⏳ 查询中...';
+  panel.innerHTML = '';
+  panel.classList.add('show');
+
+  await renderCommuteRows(poiIdx, dest, panel);
+
+  btn.classList.remove('loading');
+  btn.textContent = '🕐 查询通勤时间';
+}
+
+async function renderCommuteRows(poiIdx, dest, panel) {
+  const modes = commuteRowModes[poiIdx];
+
+  panel.innerHTML = resolvedLnglats.map((_, i) => `
+    <div class="commute-row" id="crow-${poiIdx}-${i}">
+      <div class="commute-row-top">
+        <span class="commute-from">📍 位置 ${i + 1}：${locationLabels[i] || ''}</span>
+        <span class="commute-time" id="ctime-${poiIdx}-${i}">查询中...</span>
+        <span class="commute-dist" id="cdist-${poiIdx}-${i}"></span>
+      </div>
+      <div class="commute-modes">
+        ${Object.entries(MODE_LABEL).map(([m, label]) =>
+          `<button class="commute-mode-btn${modes[i] === m ? ' active' : ''}" data-mode="${m}"
+            onclick="switchRowMode(${poiIdx}, ${i}, '${m}', this)">${label}</button>`
+        ).join('')}
+      </div>
+    </div>`).join('');
+
+  await Promise.all(resolvedLnglats.map((origin, i) =>
+    queryOneRoute(origin, dest, modes[i]).then(info => updateCommuteCell(poiIdx, i, info))
+  ));
+}
+
+function updateCommuteCell(poiIdx, locIdx, info) {
+  const timeEl = document.getElementById(`ctime-${poiIdx}-${locIdx}`);
+  const distEl = document.getElementById(`cdist-${poiIdx}-${locIdx}`);
+  if (!timeEl) return;
+  if (info.minutes != null) {
+    const cls = info.minutes > 45 ? 'slow' : info.minutes > 20 ? 'medium' : '';
+    timeEl.textContent = `${info.minutes} 分钟`;
+    timeEl.className = `commute-time ${cls}`;
+    if (distEl) distEl.textContent = info.distance || '';
+  } else {
+    timeEl.textContent = '查询失败';
+    timeEl.className = 'commute-time slow';
+  }
+}
+
+async function switchRowMode(poiIdx, locIdx, mode, btn) {
+  commuteRowModes[poiIdx][locIdx] = mode;
+
+  btn.closest('.commute-modes').querySelectorAll('.commute-mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  const timeEl  = document.getElementById(`ctime-${poiIdx}-${locIdx}`);
+  const distEl  = document.getElementById(`cdist-${poiIdx}-${locIdx}`);
+  const rowBtns = btn.closest('.commute-modes').querySelectorAll('.commute-mode-btn');
+
+  timeEl.textContent = '查询中...';
+  timeEl.className = 'commute-time';
+  if (distEl) distEl.textContent = '';
+  rowBtns.forEach(b => b.classList.add('loading'));
+
+  const poi  = resultData[poiIdx];
+  const dest = [poi.location.lng, poi.location.lat];
+  const info = await queryOneRoute(resolvedLnglats[locIdx], dest, mode);
+
+  rowBtns.forEach(b => b.classList.remove('loading'));
+  updateCommuteCell(poiIdx, locIdx, info);
+}
+
+function queryOneRoute(origin, dest, mode) {
+  return new Promise((resolve) => {
+    const formatDist = (m) => m >= 1000 ? (m / 1000).toFixed(1) + 'km' : m + 'm';
+
+    const onResult = (status, result) => {
+      if (status !== 'complete') { resolve({ minutes: null, distance: null }); return; }
+      try {
+        let seconds = 0, meters = 0;
+        if (mode === 'driving') {
+          const route = result.routes[0];
+          seconds = route.time; meters = route.distance;
+        } else if (mode === 'transit') {
+          const plan = result.plans[0];
+          seconds = plan.time; meters = plan.distance;
+        } else if (mode === 'walking') {
+          const route = result.routes[0];
+          seconds = route.time; meters = route.distance;
+        } else if (mode === 'riding') {
+          const route = result.routes[0];
+          seconds = route.time; meters = route.distance;
+        }
+        resolve({ minutes: Math.ceil(seconds / 60), distance: formatDist(meters) });
+      } catch (e) {
+        resolve({ minutes: null, distance: null });
+      }
+    };
+
+    const originLngLat = new AMap.LngLat(origin[0], origin[1]);
+    const destLngLat   = new AMap.LngLat(dest[0], dest[1]);
+
+    if (mode === 'driving') {
+      AMap.plugin('AMap.Driving', function () {
+        new AMap.Driving({ policy: AMap.DrivingPolicy?.LEAST_TIME || 0 })
+          .search(originLngLat, destLngLat, (s, r) => onResult(s, r));
+      });
+    } else if (mode === 'transit') {
+      AMap.plugin('AMap.Transfer', function () {
+        new AMap.Transfer({ policy: AMap.TransferPolicy?.LEAST_TIME || 0, city: '全国' })
+          .search(originLngLat, destLngLat, (s, r) => onResult(s, r));
+      });
+    } else if (mode === 'walking') {
+      AMap.plugin('AMap.Walking', function () {
+        new AMap.Walking().search(originLngLat, destLngLat, (s, r) => onResult(s, r));
+      });
+    } else if (mode === 'riding') {
+      AMap.plugin('AMap.Riding', function () {
+        new AMap.Riding().search(originLngLat, destLngLat, (s, r) => onResult(s, r));
+      });
+    }
+  });
+}
+
+function clearMapOverlays() {
+  markers.forEach(m => m.setMap(null)); markers = [];
+  locationMarkers.forEach(m => m.setMap(null)); locationMarkers = [];
+  if (circleOverlay) { circleOverlay.setMap(null); circleOverlay = null; }
+  if (centerMarker)  { centerMarker.setMap(null);  centerMarker  = null; }
+  infoWindow.close();
+  resultData = []; activeIndex = -1;
+  resolvedLnglats = []; locationLabels = [];
+  commuteRowModes = {};
+}
+
+function clearResults() {
+  clearMapOverlays();
+  document.getElementById('results-section').style.display = 'none';
+}
+
+let tipTimer = null;
+function showTip(msg, duration = 3000) {
+  const tip = document.getElementById('map-tip');
+  tip.textContent = msg;
+  tip.classList.add('show');
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => tip.classList.remove('show'), duration);
+}
+</script>
+
+</body>
+</html>
